@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SmartBank – Online Banking (Educational Simulation)</title>
+<meta name="claude:search" content="SmartBank is an educational online banking simulation prototype. Users sign in, see a dashboard with balance, income, expenses and a chart, deposit, withdraw and transfer fake money, and search transaction history. Dark blue, white and light gray design, responsive with sidebar navigation.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+/* ===== 1. Design tokens: colors live in ONE place so themes are easy ===== */
+:root{
+  --navy:#0b2447; --navy2:#19376d; --accent:#2f6fed;
+  --bg:#f1f4f9; --card:#ffffff; --text:#14213d; --muted:#6b778c; --line:#e2e8f0;
+  --green:#16a34a; --red:#dc2626; --amber:#d97706;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){--bg:#0a1428;--card:#12203b;--text:#e8eefc;--muted:#93a1bd;--line:#23345a;}
+}
+:root[data-theme="dark"]{--bg:#0a1428;--card:#12203b;--text:#e8eefc;--muted:#93a1bd;--line:#23345a;}
+*{box-sizing:border-box;margin:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+button,input,select{font:inherit;color:inherit}
+.hidden{display:none!important}
+
+/* ===== 2. Login screen ===== */
+.auth{min-height:100vh;display:grid;place-items:center;padding:20px;background:linear-gradient(135deg,var(--navy),var(--navy2))}
+.auth-box{background:var(--card);border-radius:18px;padding:28px;width:100%;max-width:400px;box-shadow:0 20px 50px #0006}
+.logo{font-size:1.5rem;font-weight:800;color:var(--accent);margin-bottom:4px}
+.sub{color:var(--muted);font-size:.9rem;margin-bottom:18px}
+label{display:block;font-size:.8rem;font-weight:600;margin:12px 0 5px;color:var(--muted)}
+input,select{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+input:focus,select:focus{outline:2px solid var(--accent);border-color:transparent}
+.btn{width:100%;margin-top:18px;padding:12px;border:0;border-radius:10px;background:var(--accent);color:#fff;font-weight:700;cursor:pointer}
+.btn:hover{filter:brightness(1.1)}
+.link{background:none;border:0;color:var(--accent);cursor:pointer;margin-top:14px;width:100%;text-align:center}
+.notice{font-size:.75rem;color:var(--muted);margin-top:14px;text-align:center}
+.err{color:var(--red);font-size:.85rem;margin-top:10px;min-height:1em}
+
+/* ===== 3. App layout: sidebar + main (CSS Grid) ===== */
+.app{display:grid;grid-template-columns:240px 1fr;min-height:100vh}
+.side{background:var(--navy);color:#fff;padding:22px 14px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:6px}
+.side .logo{color:#fff;padding:0 10px 18px}
+.nav{display:flex;align-items:center;gap:12px;padding:12px;border-radius:10px;background:none;border:0;color:#c5d3f0;cursor:pointer;text-align:left;width:100%}
+.nav:hover{background:#ffffff14}.nav.on{background:var(--accent);color:#fff}
+.spacer{flex:1}
+main{padding:26px;max-width:1100px;width:100%}
+h1{font-size:1.5rem}.hd{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:20px}
+.pill{background:var(--card);border:1px solid var(--line);padding:6px 12px;border-radius:99px;font-size:.8rem;color:var(--muted)}
+
+/* ===== 4. Cards, grid, table ===== */
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));margin-bottom:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+.card h3{font-size:.8rem;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.big{font-size:1.7rem;font-weight:800;margin-top:6px}
+.hero{background:linear-gradient(135deg,var(--navy2),var(--accent));color:#fff;border:0}
+.hero h3{color:#cfe0ff}.acct{font-family:ui-monospace,monospace;letter-spacing:.1em;font-size:.9rem;margin-top:8px;opacity:.9}
+.up{color:var(--green)}.down{color:var(--red)}
+.two{display:grid;gap:16px;grid-template-columns:1.2fr 1fr}
+.tbl{width:100%;border-collapse:collapse;font-size:.9rem}
+.tbl th{text-align:left;color:var(--muted);font-size:.75rem;text-transform:uppercase;padding:8px 6px;border-bottom:1px solid var(--line)}
+.tbl td{padding:12px 6px;border-bottom:1px solid var(--line)}
+.scroll{overflow-x:auto}
+.badge{padding:3px 9px;border-radius:99px;font-size:.72rem;font-weight:700;background:#16a34a22;color:var(--green)}
+.badge.pending{background:#d9770622;color:var(--amber)}.badge.failed{background:#dc262622;color:var(--red)}
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}.tools input,.tools select{flex:1;min-width:140px}
+.tabs{display:flex;gap:6px;margin-bottom:6px}
+.tab{flex:1;padding:10px;border-radius:10px;border:1px solid var(--line);background:none;cursor:pointer;font-weight:600}
+.tab.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:90px;background:var(--navy);color:#fff;padding:12px 18px;border-radius:12px;box-shadow:0 8px 24px #0005;z-index:9}
+svg text{fill:var(--muted);font-size:11px}
+
+/* ===== 5. Responsive: sidebar becomes a bottom bar on phones ===== */
+@media(max-width:820px){
+  .app{grid-template-columns:1fr}
+  .side{position:fixed;bottom:0;left:0;right:0;top:auto;height:auto;flex-direction:row;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));z-index:5;justify-content:space-around}
+  .side .logo,.spacer{display:none}
+  .nav{flex-direction:column;gap:2px;font-size:.7rem;padding:8px 4px;justify-content:center;align-items:center;text-align:center}
+  main{padding:18px 14px 110px}.two{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<!-- ============ LOGIN / REGISTER ============ -->
+<section class="auth" id="auth">
+  <div class="auth-box">
+    <div class="logo">🏦 SmartBank</div>
+    <p class="sub" id="authSub">Sign in to your account</p>
+    <div id="nameRow" class="hidden"><label for="fName">Full name</label><input id="fName" autocomplete="name"></div>
+    <label for="fEmail">Email</label><input id="fEmail" type="email" value="demo@smartbank.test" autocomplete="email">
+    <label for="fPass">Password</label><input id="fPass" type="password" value="demo1234" autocomplete="current-password">
+    <p class="err" id="authErr"></p>
+    <button class="btn" id="authBtn">Sign in</button>
+    <button class="link" id="authSwitch">New here? Create an account</button>
+    <p class="notice">Educational simulation only. No real money, no real banks.</p>
+  </div>
+</section>
+
+<!-- ============ MAIN APP ============ -->
+<div class="app hidden" id="app">
+  <aside class="side">
+    <div class="logo">🏦 SmartBank</div>
+    <button class="nav on" data-page="dash">🏠 <span>Dashboard</span></button>
+    <button class="nav" data-page="tx">📄 <span>Transactions</span></button>
+    <button class="nav" data-page="move">💸 <span>Money</span></button>
+    <button class="nav" data-page="profile">👤 <span>Profile</span></button>
+    <div class="spacer"></div>
+    <button class="nav" id="logout">🚪 <span>Logout</span></button>
+  </aside>
+  <main id="view"></main>
+</div>
+
+<script>
+/* ===== A. Fake data (later this comes from SQL Server through the API) ===== */
+const users = [
+  {id:1,name:"Demo User",email:"demo@smartbank.test",pass:"demo1234",acct:"SB-1000-2001-3001"},
+  {id:2,name:"Sara Ahmed",email:"sara@smartbank.test",pass:"sara1234",acct:"SB-1000-2002-3002"}
+];
+const daysAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return d.toISOString()};
+let txs=[
+  {id:1,uid:1,type:"deposit",amt:3000,desc:"Salary",date:daysAgo(150),status:"Completed"},
+  {id:2,uid:1,type:"withdraw",amt:400,desc:"Cash withdrawal",date:daysAgo(120),status:"Completed"},
+  {id:3,uid:1,type:"deposit",amt:3200,desc:"Salary",date:daysAgo(90),status:"Completed"},
+  {id:4,uid:1,type:"withdraw",amt:900,desc:"Rent",date:daysAgo(80),status:"Completed"},
+  {id:5,uid:1,type:"deposit",amt:3100,desc:"Salary",date:daysAgo(60),status:"Completed"},
+  {id:6,uid:1,type:"withdraw",amt:650,desc:"Shopping",date:daysAgo(45),status:"Completed"},
+  {id:7,uid:1,type:"deposit",amt:3400,desc:"Salary + bonus",date:daysAgo(30),status:"Completed"},
+  {id:8,uid:1,type:"withdraw",amt:300,desc:"Electricity bill",date:daysAgo(12),status:"Completed"},
+  {id:9,uid:1,type:"transfer_out",amt:250,desc:"To Sara Ahmed",date:daysAgo(5),status:"Completed"},
+  {id:10,uid:1,type:"deposit",amt:500,desc:"Freelance work",date:daysAgo(2),status:"Pending"}
+];
+let me=null, page="dash", mode="register-off";
+
+/* ===== B. Helpers ===== */
+const $=s=>document.querySelector(s);
+const money=n=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(n);
+const isIn=t=>t==="deposit"||t==="transfer_in";
+const label={deposit:"Deposit",withdraw:"Withdrawal",transfer_out:"Transfer out",transfer_in:"Transfer in"};
+// esc() turns <script> into harmless text. This protects against XSS attacks.
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const mine=()=>txs.filter(t=>t.uid===me.id).sort((a,b)=>new Date(b.date)-new Date(a.date));
+const done=()=>mine().filter(t=>t.status==="Completed");
+const balance=()=>done().reduce((s,t)=>s+(isIn(t.type)?t.amt:-t.amt),0);
+const income=()=>done().filter(t=>isIn(t.type)).reduce((s,t)=>s+t.amt,0);
+const expense=()=>done().filter(t=>!isIn(t.type)).reduce((s,t)=>s+t.amt,0);
+const fdate=d=>new Date(d).toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"});
+function toast(msg){const t=document.createElement("div");t.className="toast";t.textContent=msg;document.body.append(t);setTimeout(()=>t.remove(),2600)}
+
+/* ===== C. Login / Register ===== */
+let registering=false;
+function setAuthMode(){
+  $("#nameRow").classList.toggle("hidden",!registering);
+  $("#authBtn").textContent=registering?"Create account":"Sign in";
+  $("#authSub").textContent=registering?"Open a free demo account":"Sign in to your account";
+  $("#authSwitch").textContent=registering?"Already have an account? Sign in":"New here? Create an account";
+  $("#authErr").textContent="";
+}
+$("#authSwitch").onclick=()=>{registering=!registering;setAuthMode()};
+$("#authBtn").onclick=()=>{
+  const email=$("#fEmail").value.trim().toLowerCase(), pass=$("#fPass").value, name=$("#fName").value.trim();
+  const err=m=>$("#authErr").textContent=m;
+  if(!/^\S+@\S+\.\S+$/.test(email)) return err("Please enter a valid email.");   // input validation
+  if(pass.length<8) return err("Password must be at least 8 characters.");
+  if(registering){
+    if(name.length<2) return err("Please enter your full name.");
+    if(users.some(u=>u.email===email)) return err("This email is already registered.");
+    const n=users.length+1;
+    me={id:n,name,email,pass,acct:`SB-1000-${2000+n}-${3000+n}`};  // fictional account number
+    users.push(me);
+  }else{
+    me=users.find(u=>u.email===email&&u.pass===pass);
+    if(!me) return err("Wrong email or password.");
+  }
+  $("#auth").classList.add("hidden");$("#app").classList.remove("hidden");go("dash");
+};
+$("#logout").onclick=()=>{me=null;$("#app").classList.add("hidden");$("#auth").classList.remove("hidden")};
+
+/* ===== D. Navigation ===== */
+document.querySelectorAll(".nav[data-page]").forEach(b=>b.onclick=()=>go(b.dataset.page));
+function go(p){
+  page=p;
+  document.querySelectorAll(".nav[data-page]").forEach(b=>b.classList.toggle("on",b.dataset.page===p));
+  ({dash:dashboard,tx:history,move:moneyPage,profile:profile})[p]();
+  window.scrollTo(0,0);
+}
+
+/* ===== E. Pages ===== */
+function rows(list){
+  return list.map(t=>`<tr>
+    <td>${esc(t.desc)}<br><small style="color:var(--muted)">${label[t.type]}</small></td>
+    <td>${fdate(t.date)}</td>
+    <td><span class="badge ${t.status.toLowerCase()}">${t.status}</span></td>
+    <td class="${isIn(t.type)?"up":"down"}" style="text-align:right;font-weight:700">${isIn(t.type)?"+":"−"}${money(t.amt)}</td></tr>`).join("")
+    ||`<tr><td colspan="4" style="color:var(--muted)">No transactions found.</td></tr>`;
+}
+const head=`<thead><tr><th>Details</th><th>Date</th><th>Status</th><th style="text-align:right">Amount</th></tr></thead>`;
+
+function chart(){ // Bar chart drawn with plain SVG: income vs expenses for last 6 months
+  const months=[];for(let i=5;i>=0;i--){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);months.push({k:d.getFullYear()*12+d.getMonth(),n:d.toLocaleString("en",{month:"short"}),i:0,e:0})}
+  done().forEach(t=>{const d=new Date(t.date),m=months.find(x=>x.k===d.getFullYear()*12+d.getMonth());if(m)isIn(t.type)?m.i+=t.amt:m.e+=t.amt});
+  const max=Math.max(1,...months.flatMap(m=>[m.i,m.e])),H=150;
+  const bars=months.map((m,x)=>{const hi=m.i/max*H,he=m.e/max*H,X=x*52+14;
+    return `<rect x="${X}" y="${H-hi+10}" width="16" height="${hi}" rx="3" fill="#2f6fed"/>
+            <rect x="${X+18}" y="${H-he+10}" width="16" height="${he}" rx="3" fill="#94a3b8"/>
+            <text x="${X+4}" y="180">${m.n}</text>`}).join("");
+  return `<svg viewBox="0 0 320 190" width="100%" role="img" aria-label="Income and expenses by month">${bars}</svg>
+    <p style="font-size:.8rem;color:var(--muted)"><span style="color:#2f6fed">■</span> Income &nbsp; <span style="color:#94a3b8">■</span> Expenses</p>`;
+}
+
+function dashboard(){
+  $("#view").innerHTML=`
+  <div class="hd"><div><h1>Welcome, ${esc(me.name)}</h1><p class="sub" style="margin:0">Here is your financial overview</p></div><span class="pill">Demo mode</span></div>
+  <div class="grid">
+    <div class="card hero"><h3>Current balance</h3><div class="big">${money(balance())}</div><div class="acct">${me.acct}</div></div>
+    <div class="card"><h3>Total income</h3><div class="big up">${money(income())}</div></div>
+    <div class="card"><h3>Total expenses</h3><div class="big down">${money(expense())}</div></div>
+  </div>
+  <div class="two">
+    <div class="card"><h3>Last 6 months</h3>${chart()}</div>
+    <div class="card"><h3>Recent transactions</h3><div class="scroll"><table class="tbl">${head}<tbody>${rows(mine().slice(0,5))}</tbody></table></div></div>
+  </div>`;
+}
+
+function history(){
+  $("#view").innerHTML=`<div class="hd"><h1>Transaction history</h1></div>
+  <div class="card"><div class="tools">
+    <input id="q" placeholder="Search description…" aria-label="Search">
+    <select id="ft"><option value="">All types</option><option value="deposit">Deposits</option><option value="withdraw">Withdrawals</option><option value="transfer_out">Transfers out</option><option value="transfer_in">Transfers in</option></select>
+    <select id="fs"><option value="">All statuses</option><option>Completed</option><option>Pending</option><option>Failed</option></select>
+  </div><div class="scroll"><table class="tbl">${head}<tbody id="tb"></tbody></table></div></div>`;
+  const apply=()=>{const q=$("#q").value.toLowerCase(),t=$("#ft").value,s=$("#fs").value;
+    $("#tb").innerHTML=rows(mine().filter(x=>x.desc.toLowerCase().includes(q)&&(!t||x.type===t)&&(!s||x.status===s)))};
+  ["#q","#ft","#fs"].forEach(id=>$(id).oninput=apply);apply();
+}
+
+function moneyPage(){
+  $("#view").innerHTML=`<div class="hd"><h1>Deposit, withdraw &amp; transfer</h1><span class="pill">Balance: ${money(balance())}</span></div>
+  <div class="card" style="max-width:480px">
+    <div class="tabs"><button class="tab on" data-m="deposit">Deposit</button><button class="tab" data-m="withdraw">Withdraw</button><button class="tab" data-m="transfer">Transfer</button></div>
+    <div id="toRow" class="hidden"><label for="to">Recipient account number</label><input id="to" placeholder="SB-1000-2002-3002"></div>
+    <label for="amt">Amount (USD)</label><input id="amt" type="number" min="0.01" step="0.01" inputmode="decimal">
+    <label for="desc">Description (optional)</label><input id="desc" maxlength="60">
+    <p class="err" id="mErr"></p>
+    <button class="btn" id="go">Confirm deposit</button>
+    <p class="notice">Simulation only. Try Sara's account: SB-1000-2002-3002</p>
+  </div>`;
+  let m="deposit";
+  document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{
+    m=b.dataset.m;document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x===b));
+    $("#toRow").classList.toggle("hidden",m!=="transfer");$("#go").textContent="Confirm "+m;$("#mErr").textContent="";});
+  $("#go").onclick=()=>{
+    const a=Math.round(parseFloat($("#amt").value)*100)/100, d=$("#desc").value.trim(), err=s=>$("#mErr").textContent=s;
+    if(!(a>0)) return err("Enter an amount greater than zero.");
+    if(a>1000000) return err("Maximum amount is $1,000,000.");
+    if(m!=="deposit"&&a>balance()) return err("Insufficient balance.");
+    const base={id:txs.length+1,date:new Date().toISOString(),status:"Completed",amt:a};
+    if(m==="deposit") txs.push({...base,uid:me.id,type:"deposit",desc:d||"Deposit"});
+    if(m==="withdraw") txs.push({...base,uid:me.id,type:"withdraw",desc:d||"Withdrawal"});
+    if(m==="transfer"){
+      const r=users.find(u=>u.acct===$("#to").value.trim().toUpperCase());
+      if(!r) return err("Recipient account not found.");
+      if(r.id===me.id) return err("You cannot transfer to yourself.");
+      txs.push({...base,uid:me.id,type:"transfer_out",desc:d||"To "+r.name});
+      txs.push({...base,id:base.id+1,uid:r.id,type:"transfer_in",desc:d||"From "+me.name});
+    }
+    toast("Done! Your balance was updated.");go("dash");
+  };
+}
+
+function profile(){
+  $("#view").innerHTML=`<div class="hd"><h1>Profile</h1></div>
+  <div class="card" style="max-width:480px">
+    <label for="pn">Full name</label><input id="pn" value="${esc(me.name)}">
+    <label>Email</label><input value="${esc(me.email)}" disabled>
+    <label>Account number</label><input value="${me.acct}" disabled>
+    <button class="btn" id="save">Save changes</button>
+  </div>`;
+  $("#save").onclick=()=>{const n=$("#pn").value.trim();if(n.length<2)return toast("Name is too short.");me.name=n;toast("Profile updated.")};
+}
+setAuthMode();
+</script>
+</body>
+</html>
